@@ -34,6 +34,7 @@ O objetivo principal deste repositório é fornecer um exemplo prático de como 
 - Gerenciamento de Salas: Classe `RoomManager` gerencia a criação e gestão de salas de chat.
 - Configuração Dinâmica: Carregamento e salvamento de usuários via `load_users` e `save_users` no `config.py`.
 - Multi-threading Avançado: Padrão de isolamento por cliente logado, com thread dedicada para cada sessão, garantindo eficiência e consistência de dados.
+- Arquitetura de Rede: O jogo utiliza TCP sockets para comunicação em rede entre jogadores. O NetworkServer gerencia conexões e sincronização de estado do jogo, enquanto RoomManager e ChatManager coordenam a comunicação dentro das salas. **Nota:** Não há suporte para SSH remoto - a comunicação é feita via sockets TCP locais ou em containers Docker.
 - Splash Screen de Boas-vindas: Ao autenticar, o sistema exibe uma tela de carregamento personalizada com um mascote em ASCII (estilo "claude code") e a mensagem "Olá {nome do usuário}".
 - Compatibilidade Docker e Linux: O projeto é otimizado para rodar em qualquer máquina (Windows, macOS, Linux) via Docker, com suporte nativo ao sistema de arquivos VFS para arquivos de texto em Windows.
 
