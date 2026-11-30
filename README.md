@@ -1,7 +1,7 @@
 # Jogo da Forca em Python
 <!-- neve-readme-current -->
 
-**Atualizado em 2026-11-25.**
+**Atualizado em 2026-11-27.**
 
 - `Dockerfile` — Criado; +27/−0 linhas.
 - `docker-compose.yml` — Criado; +19/−0 linhas.
@@ -12,6 +12,7 @@
 - `database.py` — Criado; +64/−0 linhas. Símbolos novos/alterados: `get_db_path`, `get_users_file_path`, `load_users`, `save_users`, `hash_password`, `register_user`, `authenticate_user`, `validate_session`.
 - `palavras.txt` — Alterado; +2/−0 linhas.
 - `room_manager.py` — Alterado; +25/−4 linhas. Símbolos novos/alterados: `RoomManager`.
+- `network_server.py` — Criado; +442/−0 linhas. Símbolos novos/alterados: `NetworkServer`.
 
 <!-- neve-readme-current -->
 
@@ -29,31 +30,247 @@ O objetivo principal deste repositório é fornecer um exemplo prático de como 
 - Mensagens Descritivas: O jogo fornece mensagens claras para orientar o jogador durante o jogo.
 - Simplicidade e Clareza: O código é projetado para ser fácil de entender, adequado para aprendizado.
 - Design Moderno: Interface inspirada em ferramentas de monitoramento como Cloudecode e Glances, com tema escuro e elementos interativos.
-- Autenticação e Controle de Acesso: Módulo `security.py` implementa criptografia de senhas com MD5 e sal único por usuário, além de validação de sessões e permissões administrativas.
+- Autenticação e Controle de Acesso: Módulo `auth.py` implementa criptografia de senhas com SHA-256 e sal único por usuário, além de validação de sessões e permissões administrativas.
 - Testes Automatizados: Suporte a testes unitários com fixtures isoladas (`tmp_path`, `monkeypatch`) para validação de credenciais e sessões.
 - Gerenciamento de Salas: Classe `RoomManager` gerencia a criação e gestão de salas de chat.
 - Configuração Dinâmica: Carregamento e salvamento de usuários via `load_users` e `save_users` no `config.py`.
 - Multi-threading Avançado: Padrão de isolamento por cliente logado, com thread dedicada para cada sessão, garantindo eficiência e consistência de dados.
-- Arquitetura de Rede: O jogo utiliza TCP sockets para comunicação em rede entre jogadores. O NetworkServer gerencia conexões e sincronização de estado do jogo, enquanto RoomManager e ChatManager coordenam a comunicação dentro das salas. **Nota:** Não há suporte para SSH remoto - a comunicação é feita via sockets TCP locais ou em containers Docker.
+- Arquitetura de Rede: O jogo utiliza TCP sockets para comunicação em rede entre jogadores. O `NetworkServer` gerencia conexões e sincronização de estado do jogo, enquanto `RoomManager` e `ChatManager` coordenam a comunicação dentro das salas.
 - Splash Screen de Boas-vindas: Ao autenticar, o sistema exibe uma tela de carregamento personalizada com um mascote em ASCII (estilo "claude code") e a mensagem "Olá {nome do usuário}".
 - Compatibilidade Docker e Linux: O projeto é otimizado para rodar em qualquer máquina (Windows, macOS, Linux) via Docker, com suporte nativo ao sistema de arquivos VFS para arquivos de texto em Windows.
 
-**Atualização:** 2026-11-27
+**Nota Importante sobre Conexão Remota:** Este projeto **NÃO** possui suporte para SSH remoto. A comunicação entre jogadores é feita exclusivamente via sockets TCP locais ou em containers Docker. Não há implementação de servidor SSH, autenticação SSH ou túneis remotos. Para jogar remotamente, utilize a conexão TCP descrita abaixo.
 
-Adicionei a linha de atualização conforme solicitado, mantendo o resto do conteúdo inalterado.
 ## Como Jogar
 
-1. Clone ou faça o download do repositório para sua máquina local.
-2. Execute o arquivo `main.py` utilizando um ambiente Python.
-3. Siga as instruções no terminal para jogar. Adivinhe as letras da palavra oculta.
-4. Ganhe ao adivinhar a palavra ou enforque o personagem ao errar muitas vezes.
-5. Utilize o arquivo `palavras.txt` para adicionar ou modificar palavras do jogo.
+### Conexão Remota via TCP
 
-## Interface
+**Atenção:** A conexão remota é feita via TCP, não SSH. O projeto não possui suporte para SSH.
 
-A interface do jogo foi projetada para ser moderna e interativa, utilizando um tema escuro com elementos em tons de verde e laranja, inspirado em ferramentas de monitoramento de sistemas. O menu é navegável por teclado e inclui uma aba de chat estilizada para comunicação entre jogadores.
+#### Pré-requisitos
 
-![image](https://user-images.githubusercontent.com/67965680/211147230-d26e0796-af42-4200-98f9-5afcdb74c995.png)
+- Python 3.8+ instalado localmente
+- Docker e Docker Compose instalados (opcional, para execução em container)
+- Permissão para abrir portas TCP no firewall
+
+#### Como Encontrar o Endereço do Servidor
+
+1. Inicie o servidor localmente ou via Docker.
+2. O servidor escuta na porta padrão configurada no `config.py` (porta TCP).
+3. Para conexão remota, utilize o endereço IP do servidor ou o domínio público.
+
+#### Comando de Conexão TCP
+
+```bash
+# Linux/macOS
+python3 Main.py
+
+# Windows
+python Main.py
+```
+
+Para conexão remota, o cliente deve se conectar ao servidor TCP usando:
+
+```bash
+# Conexão TCP remota (exemplo)
+nc -vz <IP_DO_SERVIDOR> <PORTA_TCP>
+```
+
+**Nota:** O cliente principal (`Main.py`) roda localmente e se conecta ao servidor TCP. Para configuração de conexão remota, verifique:
+- `config.py` para porta TCP
+- `network_server.py` para host e port configuration
+
+#### Instruções para Windows (PowerShell)
+
+```powershell
+# Iniciar servidor localmente
+python Main.py
+
+# Para conexão remota, configure o firewall para permitir TCP
+# Verifique a porta TCP no config.py
+```
+
+#### Instruções para Linux
+
+```bash
+# Iniciar servidor localmente
+python3 Main.py
+
+# Verificar se o servidor está rodando
+netstat -tlnp | grep <PORTA_TCP>
+
+# Para conexão remota, configure o firewall
+sudo ufw allow <PORTA_TCP>/tcp
+```
+
+#### Instruções para macOS
+
+```bash
+# Iniciar servidor localmente
+python3 Main.py
+
+# Verificar se o servidor está rodando
+lsof -i :<PORTA_TCP>
+
+# Para conexão remota, configure o firewall
+sudo firewallctl add-zone ssh
+sudo firewallctl set-forward-ports <IP_LOCAL>:<PORTA_TCP>:<PORTA_REMOTA>
+```
+
+#### Funcionamento da Autenticação
+
+1. O sistema utiliza autenticação baseada em usuário e senha.
+2. Senhas são hashadas com SHA-256.
+3. Sessões têm timeout de 1 hora.
+4. Permissões: ADMIN e MEMBER.
+
+#### O que Aparece no Terminal Após a Conexão
+
+```text
+=== Sistema de Login ===
+Digite seu usuário: [seu_usuario]
+Digite sua senha: [sua_senha]
+
+Bem-vindo de volta, [usuario] ([role]).
+
+Escolha uma opção: 1. Criar Sala  2. Entrar em Sala  3. Chute uma letra: 4. Chat Global  5. Ver Perfil:
+```
+
+#### Como Jogar
+
+1. **Criar Sala:** Digite `1` e pressione Enter.
+2. **Entrar em Sala:** Digite `2` e o código da sala.
+3. **Chute uma Letra:** Digite `3` e a letra.
+4. **Chat Global:** Digite `4` para abrir o chat.
+5. **Ver Perfil:** Digite `5` para ver suas informações.
+
+#### Como Criar ou Entrar em Salas
+
+- **Criar Sala:** Opção 1 no menu principal.
+- **Entrar em Sala:** Opção 2, digite o código da sala.
+- **Código da Sala:** Gerado automaticamente ao criar uma sala.
+
+#### Como Jogar e Encerrar Sessão
+
+- **Jogar:** Chute letras da palavra oculta.
+- **Verificar:** O jogo mostra se a letra está correta.
+- **Encerrar:** Digite `sair` no chat ou pressione Ctrl+C.
+
+#### Como Resolver Problemas de Conexão
+
+1. **Porta Bloqueada:** Verifique se a porta TCP está aberta no firewall.
+2. **Servidor Não Respondendo:** Verifique se o servidor está rodando.
+3. **Erro de Autenticação:** Verifique credenciais em `data/users.json`.
+4. **Timeout:** Verifique se a sessão não expirou (1 hora).
+
+## Como Iniciar o Servidor
+
+### Inicialização Local
+
+```bash
+# Verificar Python
+python3 --version
+
+# Iniciar servidor
+python3 Main.py
+```
+
+### Execução com Docker
+
+```bash
+# Verificar Docker
+docker --version
+
+# Iniciar com Docker Compose
+docker-compose up -d
+
+# Verificar containers
+docker ps
+
+# Acessar logs
+docker-compose logs -f
+```
+
+### Configuração de Variáveis de Ambiente
+
+```bash
+# Variáveis de ambiente necessárias
+PORT=5000
+HOST=0.0.0.0
+```
+
+### Publicação da Porta TCP no Docker
+
+```yaml
+# docker-compose.yml
+ports:
+  - "5000:5000"  # Mapeia porta TCP para acesso externo
+```
+
+### Diferença entre Endereço Interno e Externo
+
+- **Endereço Interno:** IP local do container (ex: 172.17.0.2)
+- **Endereço Externo:** IP público ou domínio do servidor
+
+### Como Verificar se o Servidor Está Aceitando Conexões
+
+```bash
+# Linux/macOS
+netstat -tlnp | grep <PORTA_TCP>
+
+# Windows
+netstat -an | findstr <PORTA_TCP>
+```
+
+### Como Consultar Logs e Diagnosticar Falhas
+
+```bash
+# Docker logs
+docker-compose logs -f
+
+# Logs do servidor
+python3 -c "import network_server; print(network_server.__file__)"
+```
+
+### Como Manter o Serviço Acessível em Produção
+
+1. Configure firewall para permitir TCP.
+2. Use Docker Compose para gerenciamento de containers.
+3. Monitore logs regularmente.
+4. Configure backup de dados em `data/`.
+
+## Limitações e Observações
+
+- **NÃO há suporte para SSH remoto.** A comunicação é feita via TCP sockets.
+- A autenticação é baseada em arquivo JSON, não em banco de dados.
+- Sessões expiram após 1 hora de inatividade.
+- O servidor não possui autenticação SSH ou túneis remotos.
+
+## Estrutura de Arquivos
+
+```
+.
+├── Main.py              # Aplicação principal
+├── config.py            # Configurações
+├── auth.py              # Autenticação
+├── network_server.py    # Servidor TCP
+├── room_manager.py      # Gerenciador de salas
+├── classes.py           # Classes do jogo
+├── database.py          # Banco de dados SQLite
+├── palavras.txt         # Lista de palavras
+├── docker-compose.yml   # Configuração Docker
+├── Dockerfile           # Imagem Docker
+├── README.md            # Documentação
+└── tests/               # Testes unitários
+```
+
+## Contribuição
+
+Sinta-se à vontade para contribuir com melhorias no projeto!
+
+## Licença
+
+Este projeto é de código aberto.
 
 ---
 
@@ -62,16 +279,12 @@ A interface do jogo foi projetada para ser moderna e interativa, utilizando um t
   Feito com ❤️ por Lukas Maia
 </p>
 
-
 <!-- neve-work:readme:begin -->
 ## Alterações desta atualização
 
-- `classes.py` — Alterado; +45/−2 linhas. Símbolos novos/alterados: `game`.
-- `room_manager.py` — Criado; +109/−0 linhas. Símbolos novos/alterados: `RoomManager`.
+- `network_server.py` — Criado; +442/−0 linhas. Símbolos novos/alterados: `NetworkServer`.
 
 ### Resumos dos patches (informativos)
-- `room_manager.py`: A intenção é implementar um gerenciador de salas que permite ao criador visualizar participantes e removê-los, preservando a modularidade do sistema. O efeito é a adição de novas funcionalidades de controle de acesso sem
-- `classes.py`: A alteração adiciona a propriedade `room_users` para rastrear os participantes e implementa o método `create_room` para inicializar essa lista com o criador da sala. Isso permite que o usuário visualize a lista de membro
+- `network_server.py`: A intenção é implementar um servidor de rede TCP para multiplayer em tempo real. O efeito é a adição de funcionalidades de comunicação entre jogadores via sockets TCP.
 
-Validação de execução registrada separadamente pelo Work.
 <!-- neve-work:readme:end -->
