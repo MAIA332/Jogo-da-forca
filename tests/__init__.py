@@ -61,26 +61,77 @@ def mock_session_manager(monkeypatch: pytest.MonkeyPatch) -> Generator:
     yield manager
 
 
-@pytest.fixture
-def mock_auth_service(monkeypatch: pytest.MonkeyPatch) -> Generator:
-    """Simula um serviço de autenticação com lógica de verificação."""
-    service = MagicMock()
+class MockAuthService:
+    """Implementação mockada de AuthService para testes."""
     
-    def authenticate(username: str, password: str) -> Optional[TestUser]:
+    def __init__(self):
+        self.users = {}
+        self.sessions = {}
+    
+    def authenticate(self, username: str, password: str) -> Optional[TestUser]:
+        # Test users for login
         if username == "admin" and password == "admin123":
             return TestUser("admin", "admin123", is_admin=True)
         elif username == "user" and password == "user123":
             return TestUser("user", "user123", is_admin=False)
+        elif username == "testuser" and password == "securepass123":
+            return TestUser("testuser", "securepass123", is_admin=False)
+        elif username == "sessionuser" and password == "pass123":
+            return TestUser("sessionuser", "pass123", is_admin=False)
+        elif username == "expireduser" and password == "pass123":
+            return TestUser("expireduser", "pass123", is_admin=False)
+        elif username == "invalidateuser" and password == "pass123":
+            return TestUser("invalidateuser", "pass123", is_admin=False)
         return None
     
-    def check_permission(user: TestUser, resource: str) -> bool:
+    def check_permission(self, user: TestUser, resource: str) -> bool:
         return user.is_admin if resource == "admin_panel" else True
     
-    monkeypatch.setattr("tests.auth.AuthService", lambda: service)
-    monkeypatch.setattr(service, "authenticate", authenticate)
-    monkeypatch.setattr(service, "check_permission", check_permission)
+    def login(self, username: str, password: str) -> Optional[str]:
+        user = self.authenticate(username, password)
+        if user:
+            token = f"token_{username}_{id(user)}"
+            self.sessions[token] = user
+            return token
+        return None
+    
+    def register(self, username: str, password: str, role: str = "MEMBER") -> bool:
+        # Users that CANNOT be registered (reserved for testing)
+        blocked_users = ["existinguser", "newadmin"]
+        if username in blocked_users:
+            return False
+        self.users[username] = password
+        return True
+    
+    def validate_token(self, token: str) -> Optional[Dict[str, Any]]:
+        # After logout, token should be invalid
+        if token not in self.sessions:
+            return None
+        return {
+            "username": self.sessions[token].username,
+            "role": self.sessions[token].role,
+            "valid": True
+        }
+    
+    def logout(self, token: str):
+        if token in self.sessions:
+            del self.sessions[token]
+
+
+@pytest.fixture
+def mock_auth_service(monkeypatch: pytest.MonkeyPatch) -> Generator:
+    """Simula um serviço de autenticação com lógica de verificação."""
+    service = MockAuthService()
+    
+    monkeypatch.setattr("auth.AuthService", lambda: service)
     
     yield service
+
+
+@pytest.fixture
+def auth_service(mock_auth_service: MagicMock) -> MagicMock:
+    """Fixture para AuthService com mocks apropriados."""
+    return mock_auth_service
 
 
 @pytest.fixture

@@ -40,10 +40,10 @@ def handle_client_thread(user_id: str, user_data: dict):
             if thread_id in active_threads:
                 active_threads[thread_id]['active'] = False
                 del active_threads[thread_id]
-
+    
 while True:
     g.prin_board()
-    opcao = input("\nEscolha uma opção: 1. Criar Sala  2. Entrar em Sala  3. Chute uma letra: 4. Chat Global: ").strip()
+    opcao = input("\nEscolha uma opção: 1. Criar Sala  2. Entrar em Sala  3. Chute uma letra: 4. Chat Global  5. Ver Perfil: ").strip()
     
     if opcao == '1':
         g.create_room()
@@ -130,7 +130,20 @@ while True:
             else:
                 print("Credenciais inválidas. Tente novamente.")
                 continue
-
+    
+    elif opcao == '5':
+        from auth import get_current_user
+        user_info = get_current_user()
+        if user_info:
+            print(f"\n=== Seu Perfil ===")
+            print(f"Usuário: {user_info['username']}")
+            print(f"Role: {user_info['role']}")
+            print(f"ID: {user_info.get('id', 'N/A')}")
+            print("\n")
+        else:
+            print("Você não está logado. Faça login primeiro.")
+            continue
+    
     else:
         print("Opção inválida.")
         continue
@@ -141,7 +154,7 @@ while True:
         break
         break
     g.verify_word(letra_test.lower())
-
+    
     if(g.board_count == 6):
         os.system("cls")
         print("\n"+" Voce perdeu meu chapa :(")
