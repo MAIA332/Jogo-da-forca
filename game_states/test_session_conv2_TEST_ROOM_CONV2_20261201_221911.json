@@ -1,0 +1,9 @@
+{
+  "session_id": "test_session_conv2",
+  "room_code": "TEST_ROOM_CONV2",
+  "game_state": {
+    "score": 200
+  },
+  "saved_at": "2026-12-01T22:19:11.810570",
+  "last_updated": "2026-12-01T22:19:11.810572"
+}
