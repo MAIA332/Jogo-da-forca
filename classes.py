@@ -148,9 +148,21 @@ def create_session(user: TestUser) -> str:
 
 def rand_word() -> str:
     """
-    Retorna uma palavra aleatória do arquivo de palavras.
+    Retorna uma palavra aleatória do arquivo de palavras usando cache.
     Design: Mantém a funcionalidade original, mas com docstring alinhada ao estilo técnico do terminal.
+    Padrão: Cache Aside - verificar cache primeiro, se não existe, buscar fonte primária e salvar.
     """
+    from cache_manager import CacheManager
+    
+    cache_manager = CacheManager(words_file="palavras.txt")
+    cache = cache_manager.get_words_cache()
+    
+    # Padrão Cache Aside: verificar cache primeiro
+    word = cache.get("random_word", lambda: None)
+    if word is not None:
+        return word
+    
+    # Se não estiver no cache, busca do arquivo
     try:
         with open("palavras.txt", "r", encoding="utf-8") as f:
             bank = f.readlines()
@@ -158,7 +170,13 @@ def rand_word() -> str:
         if not bank:
             raise ValueError("A lista de palavras está vazia.")
         
-        return random.choice(bank).strip()
+        # Gera palavra aleatória
+        word = random.choice(bank).strip()
+        
+        # Salva no cache
+        cache.set("random_word", word)
+        
+        return word
     except FileNotFoundError:
         raise ValueError("Arquivo 'palavras.txt' não encontrado.")
     except Exception as e:
