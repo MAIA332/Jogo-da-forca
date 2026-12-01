@@ -12,6 +12,9 @@ from typing import Dict, Optional, Any, Set, List
 from datetime import datetime
 import os
 
+# Import do Game State Manager
+from game_state_manager import get_game_state_manager, save_game_state, load_game_state, get_session_state
+
 
 class NetworkServer:
     """
@@ -154,6 +157,8 @@ class NetworkServer:
                 self._handle_quit(client_data)
             elif command == 'status':
                 self._handle_status(client_data)
+            elif command == 'reconnect':
+                self._handle_reconnect(client_data, args)
             
         except Exception as e:
             print(f"[SERVER] Erro ao processar comando: {e}")
@@ -362,6 +367,92 @@ class NetworkServer:
             'connected_at': client_data['connected_at']
         }
         self._send_to_client(client_data['session_id'], json.dumps(status))
+    
+    def _handle_reconnect(self, client_data: Dict[str, Any], args: str):
+        """Processa reconexão do cliente."""
+        try:
+            # Verifica se o cliente já está conectado
+            if client_data['session_id'] in self.clients:
+                self._send_to_client(client_data['session_id'], json.dumps({
+                    'type': 'error',
+                    'message': 'Já conectado a este servidor'
+                }))
+                return
+            
+            # Verifica se existe estado salvo para esta sessão
+            session_state = get_session_state(client_data['session_id'])
+            
+            if not session_state:
+                self._send_to_client(client_data['session_id'], json.dumps({
+                    'type': 'success',
+                    'message': 'Reconexão iniciada, mas sem estado salvo',
+                    'room_code': None
+                }))
+                return
+            
+            # Verifica se existe sala associada
+            room_code = session_state.get('room_code')
+            
+            if not room_code:
+                self._send_to_client(client_data['session_id'], json.dumps({
+                    'type': 'success',
+                    'message': 'Reconexão iniciada, mas sem sala associada',
+                    'room_code': None
+                }))
+                return
+            
+            # Verifica se a sala ainda existe
+            with self._lock:
+                if room_code not in self.rooms:
+                    self._send_to_client(client_data['session_id'], json.dumps({
+                        'type': 'error',
+                        'message': f'Sala {room_code} não existe mais'
+                    }))
+                    return
+                
+                # Verifica se o cliente ainda está na sala
+                if client_data['session_id'] not in self.rooms[room_code]['users']:
+                    self._send_to_client(client_data['session_id'], json.dumps({
+                        'type': 'error',
+                        'message': 'Você não está mais nesta sala'
+                    }))
+                    return
+            
+            # Restaura o estado do jogo
+            game_state = session_state.get('game_state', {})
+            
+            # Atualiza o cliente com o estado restaurado
+            client_data['room_code'] = room_code
+            
+            self._send_to_client(client_data['session_id'], json.dumps({
+                'type': 'success',
+                'message': 'Reconexão bem-sucedida, estado restaurado',
+                'room_code': room_code,
+                'game_state': game_state,
+                'restored_at': datetime.now().isoformat()
+            }))
+            
+            # Notifica outros jogadores da sala
+            other_users = [uid for uid in self.rooms[room_code]['users'] if uid != client_data['session_id']]
+            broadcast_msg = {
+                'type': 'reconnect',
+                'session_id': client_data['session_id'],
+                'username': client_data.get('username', 'Unknown'),
+                'room_code': room_code,
+                'timestamp': datetime.now().isoformat()
+            }
+            
+            with self._lock:
+                if other_users:
+                    for user_id in other_users:
+                        self._send_to_user(user_id, broadcast_msg)
+            
+        except Exception as e:
+            print(f"[SERVER] Erro ao processar reconexão: {e}")
+            self._send_to_client(client_data['session_id'], json.dumps({
+                'type': 'error',
+                'message': f'Erro na reconexão: {e}'
+            }))
     
     def _send_to_client(self, session_id: str, message: str):
         """Envia mensagem para cliente específico."""
